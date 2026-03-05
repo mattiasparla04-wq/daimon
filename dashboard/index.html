@@ -1,0 +1,685 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>DAIMON — The Living System</title>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif;
+      background: #0a0a0a;
+      color: #e0e0e0;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* Header */
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 16px 24px;
+      border-bottom: 1px solid #1a1a1a;
+      background: #0f0f0f;
+    }
+
+    header h1 {
+      font-size: 1.4rem;
+      font-weight: 300;
+      letter-spacing: 4px;
+      text-transform: uppercase;
+      color: #c0c0c0;
+    }
+
+    header h1 span { color: #666; font-weight: 200; font-size: 0.9rem; }
+
+    .header-right {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      font-size: 0.85rem;
+      color: #666;
+    }
+
+    .status-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: #333;
+      display: inline-block;
+      margin-right: 6px;
+      transition: background 0.5s;
+    }
+
+    .status-dot.connected { background: #4caf50; box-shadow: 0 0 6px #4caf5080; }
+    .status-dot.disconnected { background: #f44336; }
+
+    /* Main Grid */
+    .dashboard {
+      display: grid;
+      grid-template-columns: 300px 1fr 320px;
+      gap: 0;
+      height: calc(100vh - 60px);
+    }
+
+    /* Panels */
+    .panel {
+      padding: 20px;
+      border-right: 1px solid #1a1a1a;
+      overflow-y: auto;
+    }
+
+    .panel:last-child { border-right: none; }
+
+    .panel-title {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 2px;
+      color: #555;
+      margin-bottom: 16px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #1a1a1a;
+    }
+
+    /* Gauges */
+    .gauges-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+
+    .gauge-item {
+      text-align: center;
+      background: #111;
+      border-radius: 8px;
+      padding: 12px 8px;
+      border: 1px solid #1a1a1a;
+    }
+
+    .gauge-item canvas {
+      max-width: 100px;
+      max-height: 100px;
+      margin: 0 auto;
+    }
+
+    .gauge-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      color: #888;
+      margin-top: 6px;
+    }
+
+    .gauge-value {
+      font-size: 1.1rem;
+      font-weight: 600;
+      margin-top: 2px;
+    }
+
+    /* Thought Stream */
+    .thought-stream {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .thought-item {
+      background: #111;
+      border: 1px solid #1a1a1a;
+      border-radius: 6px;
+      padding: 12px 14px;
+      font-size: 0.85rem;
+      line-height: 1.5;
+      animation: fadeIn 0.4s ease;
+    }
+
+    .thought-item .thought-time {
+      font-size: 0.7rem;
+      color: #555;
+      margin-bottom: 4px;
+    }
+
+    .thought-item .thought-type {
+      font-size: 0.65rem;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+      padding: 2px 6px;
+      border-radius: 3px;
+      background: #1a1a1a;
+      color: #888;
+      display: inline-block;
+      margin-bottom: 6px;
+    }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(-8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .thought-empty {
+      color: #444;
+      font-style: italic;
+      text-align: center;
+      padding: 40px 0;
+    }
+
+    /* Right Panel */
+    .section {
+      margin-bottom: 24px;
+    }
+
+    .section-title {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 1.5px;
+      color: #555;
+      margin-bottom: 10px;
+    }
+
+    /* Agents */
+    .agent-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 10px;
+      background: #111;
+      border: 1px solid #1a1a1a;
+      border-radius: 6px;
+      margin-bottom: 6px;
+      font-size: 0.8rem;
+    }
+
+    .agent-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #4caf50;
+      flex-shrink: 0;
+    }
+
+    .agent-name { color: #ccc; }
+    .agent-task { color: #666; font-size: 0.75rem; margin-left: auto; }
+
+    .no-agents { color: #444; font-style: italic; font-size: 0.8rem; }
+
+    /* Budget */
+    .budget-bar {
+      background: #1a1a1a;
+      border-radius: 4px;
+      height: 24px;
+      overflow: hidden;
+      position: relative;
+      margin-bottom: 6px;
+    }
+
+    .budget-fill {
+      height: 100%;
+      background: linear-gradient(90deg, #4caf50, #8bc34a);
+      transition: width 0.5s ease;
+      border-radius: 4px;
+    }
+
+    .budget-fill.warning { background: linear-gradient(90deg, #ff9800, #f44336); }
+
+    .budget-text {
+      font-size: 0.75rem;
+      color: #666;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* Chat */
+    .chat-area {
+      margin-top: auto;
+    }
+
+    .chat-messages {
+      max-height: 200px;
+      overflow-y: auto;
+      margin-bottom: 10px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .chat-msg {
+      font-size: 0.8rem;
+      padding: 8px 10px;
+      border-radius: 6px;
+      max-width: 90%;
+      word-wrap: break-word;
+    }
+
+    .chat-msg.human {
+      background: #1a2a1a;
+      border: 1px solid #2a3a2a;
+      align-self: flex-end;
+      color: #8bc34a;
+    }
+
+    .chat-msg.daimon {
+      background: #1a1a2a;
+      border: 1px solid #2a2a3a;
+      align-self: flex-start;
+      color: #8888cc;
+    }
+
+    .chat-input-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .chat-input-row input {
+      flex: 1;
+      background: #111;
+      border: 1px solid #2a2a2a;
+      border-radius: 6px;
+      padding: 10px 12px;
+      color: #e0e0e0;
+      font-size: 0.85rem;
+      outline: none;
+    }
+
+    .chat-input-row input:focus { border-color: #444; }
+
+    .chat-input-row button {
+      background: #1a1a2a;
+      border: 1px solid #2a2a3a;
+      border-radius: 6px;
+      padding: 10px 16px;
+      color: #8888cc;
+      cursor: pointer;
+      font-size: 0.85rem;
+      transition: background 0.2s;
+    }
+
+    .chat-input-row button:hover { background: #2a2a3a; }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #2a2a2a; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #3a3a3a; }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .dashboard {
+        grid-template-columns: 1fr;
+        grid-template-rows: auto 1fr auto;
+      }
+      .panel { border-right: none; border-bottom: 1px solid #1a1a1a; }
+      .gauges-grid { grid-template-columns: repeat(3, 1fr); }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>DAIMON <span>The Living System</span></h1>
+    <div class="header-right">
+      <span id="uptime">Uptime: --</span>
+      <span><span class="status-dot" id="sseStatus"></span>SSE</span>
+      <span><span class="status-dot" id="wsStatus"></span>WS</span>
+    </div>
+  </header>
+
+  <div class="dashboard">
+    <!-- Left: State Gauges -->
+    <div class="panel">
+      <div class="panel-title">Internal State</div>
+      <div class="gauges-grid">
+        <div class="gauge-item">
+          <canvas id="gauge-energy"></canvas>
+          <div class="gauge-label">Energy</div>
+          <div class="gauge-value" id="val-energy" style="color:#4caf50">--</div>
+        </div>
+        <div class="gauge-item">
+          <canvas id="gauge-curiosity"></canvas>
+          <div class="gauge-label">Curiosity</div>
+          <div class="gauge-value" id="val-curiosity" style="color:#2196f3">--</div>
+        </div>
+        <div class="gauge-item">
+          <canvas id="gauge-boredom"></canvas>
+          <div class="gauge-label">Boredom</div>
+          <div class="gauge-value" id="val-boredom" style="color:#ff9800">--</div>
+        </div>
+        <div class="gauge-item">
+          <canvas id="gauge-anxiety"></canvas>
+          <div class="gauge-label">Anxiety</div>
+          <div class="gauge-value" id="val-anxiety" style="color:#f44336">--</div>
+        </div>
+        <div class="gauge-item">
+          <canvas id="gauge-satisfaction"></canvas>
+          <div class="gauge-label">Satisfaction</div>
+          <div class="gauge-value" id="val-satisfaction" style="color:#9c27b0">--</div>
+        </div>
+        <div class="gauge-item">
+          <canvas id="gauge-focus"></canvas>
+          <div class="gauge-label">Focus</div>
+          <div class="gauge-value" id="val-focus" style="color:#00bcd4">--</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Center: Thought Stream -->
+    <div class="panel">
+      <div class="panel-title">Thought Stream</div>
+      <div class="thought-stream" id="thoughtStream">
+        <div class="thought-empty">Waiting for thoughts...</div>
+      </div>
+    </div>
+
+    <!-- Right: Agents, Budget, Chat -->
+    <div class="panel" style="display:flex; flex-direction:column;">
+      <div class="section">
+        <div class="section-title">Active Agents</div>
+        <div id="agentsList">
+          <div class="no-agents">No active agents</div>
+        </div>
+      </div>
+
+      <div class="section">
+        <div class="section-title">Daily Budget</div>
+        <div class="budget-bar">
+          <div class="budget-fill" id="budgetFill" style="width:0%"></div>
+        </div>
+        <div class="budget-text">
+          <span id="budgetSpent">$0.00</span>
+          <span id="budgetLimit">/ $0.00</span>
+        </div>
+      </div>
+
+      <div class="chat-area" style="flex:1; display:flex; flex-direction:column;">
+        <div class="section-title">Chat</div>
+        <div class="chat-messages" id="chatMessages"></div>
+        <div class="chat-input-row">
+          <input type="text" id="chatInput" placeholder="Talk to Daimon..." autocomplete="off" />
+          <button id="chatSend">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ---- Configuration ----
+    const SSE_URL = '/api/stream';
+    const WS_URL = `ws://${location.hostname}:3001`;
+
+    // ---- Gauge Setup ----
+    const GAUGE_COLORS = {
+      energy:       '#4caf50',
+      curiosity:    '#2196f3',
+      boredom:      '#ff9800',
+      anxiety:      '#f44336',
+      satisfaction: '#9c27b0',
+      focus:        '#00bcd4',
+    };
+
+    const gauges = {};
+
+    function createGauge(id, color) {
+      const ctx = document.getElementById(`gauge-${id}`).getContext('2d');
+      const chart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          datasets: [{
+            data: [0, 1],
+            backgroundColor: [color, '#1a1a1a'],
+            borderWidth: 0,
+          }],
+        },
+        options: {
+          cutout: '70%',
+          responsive: true,
+          maintainAspectRatio: true,
+          plugins: { legend: { display: false }, tooltip: { enabled: false } },
+          rotation: -90,
+          circumference: 180,
+          animation: { duration: 600, easing: 'easeOutQuart' },
+        },
+      });
+      gauges[id] = chart;
+    }
+
+    Object.keys(GAUGE_COLORS).forEach(key => createGauge(key, GAUGE_COLORS[key]));
+
+    function updateGauge(id, value) {
+      const v = Math.max(0, Math.min(1, value));
+      const chart = gauges[id];
+      if (!chart) return;
+      chart.data.datasets[0].data = [v, 1 - v];
+      chart.update('none');
+      document.getElementById(`val-${id}`).textContent = (v * 100).toFixed(0) + '%';
+    }
+
+    // ---- Thought Stream ----
+    const thoughtStream = document.getElementById('thoughtStream');
+    const thoughts = [];
+    const MAX_THOUGHTS = 100;
+
+    function addThought(content, type, time) {
+      if (thoughts.length === 0) {
+        thoughtStream.innerHTML = '';
+      }
+      thoughts.unshift({ content, type, time });
+      if (thoughts.length > MAX_THOUGHTS) thoughts.pop();
+
+      const el = document.createElement('div');
+      el.className = 'thought-item';
+
+      const timeStr = time ? new Date(time).toLocaleTimeString() : new Date().toLocaleTimeString();
+      el.innerHTML = `
+        <div class="thought-time">${timeStr}</div>
+        ${type ? `<span class="thought-type">${type}</span>` : ''}
+        <div>${escapeHtml(content)}</div>
+      `;
+      thoughtStream.prepend(el);
+
+      // Trim DOM
+      while (thoughtStream.children.length > MAX_THOUGHTS) {
+        thoughtStream.removeChild(thoughtStream.lastChild);
+      }
+    }
+
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    // ---- Agents ----
+    const agentsList = document.getElementById('agentsList');
+
+    function updateAgents(agents) {
+      if (!agents || agents.length === 0) {
+        agentsList.innerHTML = '<div class="no-agents">No active agents</div>';
+        return;
+      }
+      agentsList.innerHTML = agents.map(a => `
+        <div class="agent-item">
+          <span class="agent-dot"></span>
+          <span class="agent-name">${escapeHtml(a.name || a.type || 'agent')}</span>
+          <span class="agent-task">${escapeHtml(a.task || a.status || '')}</span>
+        </div>
+      `).join('');
+    }
+
+    // ---- Budget ----
+    function updateBudget(spent, limit) {
+      const pct = limit > 0 ? Math.min(100, (spent / limit) * 100) : 0;
+      const fill = document.getElementById('budgetFill');
+      fill.style.width = pct + '%';
+      fill.className = 'budget-fill' + (pct > 80 ? ' warning' : '');
+      document.getElementById('budgetSpent').textContent = '$' + spent.toFixed(2);
+      document.getElementById('budgetLimit').textContent = '/ $' + limit.toFixed(2);
+    }
+
+    // ---- SSE Connection ----
+    const sseStatus = document.getElementById('sseStatus');
+    let sse = null;
+
+    function connectSSE() {
+      sse = new EventSource(SSE_URL);
+
+      sse.onopen = () => {
+        sseStatus.className = 'status-dot connected';
+      };
+
+      sse.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+          if (data.type === 'update') {
+            // Update gauges
+            if (data.state) {
+              Object.keys(GAUGE_COLORS).forEach(key => {
+                if (data.state[key] !== undefined) {
+                  updateGauge(key, data.state[key]);
+                }
+              });
+            }
+            // Update thought
+            if (data.lastThought) {
+              const latest = thoughts[0];
+              if (!latest || latest.content !== data.lastThought) {
+                addThought(data.lastThought, null, data.lastThoughtAt);
+              }
+            }
+            // Update agents
+            updateAgents(data.activeAgents);
+            // Update budget
+            if (data.dailyCost !== undefined && data.budgetLimit !== undefined) {
+              updateBudget(data.dailyCost, data.budgetLimit);
+            }
+          }
+        } catch (e) {
+          console.error('SSE parse error:', e);
+        }
+      };
+
+      sse.onerror = () => {
+        sseStatus.className = 'status-dot disconnected';
+        sse.close();
+        setTimeout(connectSSE, 5000);
+      };
+    }
+
+    connectSSE();
+
+    // ---- WebSocket Connection ----
+    const wsStatus = document.getElementById('wsStatus');
+    const chatMessages = document.getElementById('chatMessages');
+    const chatInput = document.getElementById('chatInput');
+    const chatSend = document.getElementById('chatSend');
+    let ws = null;
+
+    function connectWS() {
+      ws = new WebSocket(WS_URL);
+
+      ws.onopen = () => {
+        wsStatus.className = 'status-dot connected';
+      };
+
+      ws.onmessage = (event) => {
+        try {
+          const data = JSON.parse(event.data);
+
+          if (data.type === 'state' && data.data) {
+            Object.keys(GAUGE_COLORS).forEach(key => {
+              if (data.data[key] !== undefined) {
+                updateGauge(key, data.data[key]);
+              }
+            });
+          }
+
+          if (data.type === 'chat_response' && data.data) {
+            appendChat('daimon', data.data.response);
+            if (data.data.wasThinkingAbout) {
+              addThought(data.data.wasThinkingAbout, 'interrupted', null);
+            }
+            if (data.data.state) {
+              Object.keys(GAUGE_COLORS).forEach(key => {
+                if (data.data.state[key] !== undefined) {
+                  updateGauge(key, data.data.state[key]);
+                }
+              });
+            }
+          }
+
+          if (data.type === 'error' && data.data) {
+            appendChat('daimon', '[Error] ' + data.data.message);
+          }
+        } catch (e) {
+          console.error('WS parse error:', e);
+        }
+      };
+
+      ws.onclose = () => {
+        wsStatus.className = 'status-dot disconnected';
+        setTimeout(connectWS, 5000);
+      };
+
+      ws.onerror = () => {
+        wsStatus.className = 'status-dot disconnected';
+      };
+    }
+
+    connectWS();
+
+    function appendChat(role, text) {
+      const el = document.createElement('div');
+      el.className = 'chat-msg ' + role;
+      el.textContent = text;
+      chatMessages.appendChild(el);
+      chatMessages.scrollTop = chatMessages.scrollHeight;
+    }
+
+    function sendChat() {
+      const text = chatInput.value.trim();
+      if (!text || !ws || ws.readyState !== WebSocket.OPEN) return;
+      ws.send(JSON.stringify({ type: 'chat', content: text }));
+      appendChat('human', text);
+      chatInput.value = '';
+    }
+
+    chatSend.addEventListener('click', sendChat);
+    chatInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') sendChat();
+    });
+
+    // ---- Uptime ----
+    const uptimeEl = document.getElementById('uptime');
+    let startTime = Date.now();
+
+    function updateUptime() {
+      const diff = Math.floor((Date.now() - startTime) / 1000);
+      const h = Math.floor(diff / 3600);
+      const m = Math.floor((diff % 3600) / 60);
+      const s = diff % 60;
+      uptimeEl.textContent = `Uptime: ${h}h ${m}m ${s}s`;
+    }
+
+    // Fetch actual uptime from server
+    fetch('/api/health')
+      .then(r => r.json())
+      .then(data => {
+        if (data.uptime) startTime = Date.now() - data.uptime * 1000;
+      })
+      .catch(() => {});
+
+    setInterval(updateUptime, 1000);
+    updateUptime();
+
+    // ---- Load initial thoughts ----
+    fetch('/api/thoughts?limit=20')
+      .then(r => r.json())
+      .then(data => {
+        if (Array.isArray(data) && data.length > 0) {
+          data.reverse().forEach(t => addThought(t.content, t.thought_type, t.created_at));
+        }
+      })
+      .catch(() => {});
+  </script>
+</body>
+</html>

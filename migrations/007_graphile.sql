@@ -1,0 +1,6 @@
+-- 007_graphile.sql
+-- Graphile Worker manages its own schema automatically via graphile_worker.install().
+-- No manual DDL is needed here. The worker library creates its tables
+-- (graphile_worker.jobs, graphile_worker.job_queues, etc.) on first run.
+--
+-- See: https://worker.graphile.org/docs/schema
