@@ -5,8 +5,8 @@ import logger from '../utils/logger.js';
 /** Cost per 1 M tokens, by model. */
 const COSTS = {
   'claude-haiku-4-5-20251001': { input: 1.0, output: 5.0 },
-  'claude-sonnet-4-5-20250514': { input: 3.0, output: 15.0 },
-  'claude-opus-4-20250514': { input: 15.0, output: 75.0 },
+  'claude-sonnet-4-6': { input: 3.0, output: 15.0 },
+  'claude-opus-4-6': { input: 15.0, output: 75.0 },
 };
 
 /** In-memory cache of today's spend so we can do sync budget checks. */
@@ -36,7 +36,7 @@ const budget = {
       p_date: todayStr(),
       p_input_tokens: inputTokens,
       p_output_tokens: outputTokens,
-      p_estimated_cost: estimatedCost,
+      p_cost: estimatedCost,
       p_embedding_calls: 0,
     });
 
@@ -62,7 +62,7 @@ const budget = {
       p_date: todayStr(),
       p_input_tokens: 0,
       p_output_tokens: 0,
-      p_estimated_cost: 0,
+      p_cost: 0,
       p_embedding_calls: 1,
     });
 

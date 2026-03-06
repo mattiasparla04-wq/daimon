@@ -43,7 +43,7 @@ export function setupWebSocket(wss, idleLoop) {
 
           // Call Sonnet for interactions (higher quality)
           const response = await callLLM({
-            model: 'claude-sonnet-4-5-20250514',
+            model: 'claude-sonnet-4-6',
             system,
             messages: [{ role: 'user', content: userMessage }],
             maxTokens: 1500,

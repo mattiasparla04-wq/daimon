@@ -1,7 +1,30 @@
+# Dependencies
 node_modules/
+
+# Environment & secrets
 .env
+.env.local
+.env.production
+
+# Logs
 *.log
+logs/
+
+# OS
 .DS_Store
 Thumbs.db
+desktop.ini
+
+# Build
 dist/
 tmp/
+
+# Runtime
+workspace/
+sandbox/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo

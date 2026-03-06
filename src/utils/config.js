@@ -12,8 +12,8 @@ const config = Object.freeze({
   database: {
     url: process.env.DATABASE_URL,
   },
-  voyage: {
-    apiKey: process.env.VOYAGE_API_KEY,
+  openai: {
+    apiKey: process.env.OPENAI_API_KEY,
   },
   perception: {
     apiKey: process.env.PERCEPTION_API_KEY,

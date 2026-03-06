@@ -14,6 +14,8 @@ class IdleLoop extends EventEmitter {
     this.cyclePromise = null;
     this.currentPerceptions = [];
     this.currentActiveAgents = [];
+    /** Sliding window conversation history — persists across cycles */
+    this.conversationHistory = [];
   }
 
   /**
@@ -47,6 +49,7 @@ class IdleLoop extends EventEmitter {
 
   /**
    * Execute a single cycle and schedule the next one.
+   * Passes and receives the sliding window conversation history.
    */
   async _runCycle({ perceptions, activeAgents } = {}) {
     if (this.paused) return;
@@ -55,10 +58,14 @@ class IdleLoop extends EventEmitter {
       this.cyclePromise = runCycle({
         perceptions: perceptions || this.currentPerceptions,
         activeAgents: activeAgents || this.currentActiveAgents,
+        conversationHistory: this.conversationHistory,
       });
 
       const result = await this.cyclePromise;
       this.cyclePromise = null;
+
+      // Update the persistent conversation history from the cycle result
+      this.conversationHistory = result.conversationHistory || [];
 
       this.emit('cycle', result);
 
@@ -70,7 +77,7 @@ class IdleLoop extends EventEmitter {
       logger.error({ error: error.message, stack: error.stack }, 'Cycle error');
       this.emit('error', error);
 
-      // Fallback: retry after 60 seconds
+      // On error, keep conversation history but retry after 60 seconds
       this._scheduleNext(60000);
     }
   }
@@ -139,15 +146,25 @@ class IdleLoop extends EventEmitter {
   }
 
   /**
+   * Reset the conversation history (e.g. after a long pause or restart).
+   * Daimon "wakes up fresh" but retains episodic memory in the DB.
+   */
+  resetConversation() {
+    this.conversationHistory = [];
+    logger.info('Conversation history reset — fresh window');
+  }
+
+  /**
    * Get the current status of the idle loop.
    *
-   * @returns {{ running: boolean, paused: boolean, cycleCount: number }}
+   * @returns {{ running: boolean, paused: boolean, cycleCount: number, conversationLength: number }}
    */
   getStatus() {
     return {
       running: this.running,
       paused: this.paused,
       cycleCount: getCycleCount(),
+      conversationLength: this.conversationHistory.length,
     };
   }
 }

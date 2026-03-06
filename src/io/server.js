@@ -10,8 +10,8 @@ export async function createServers() {
   const app = express();
   const httpServer = createServer(app);
 
-  // WebSocket server on separate port
-  const wss = new WebSocketServer({ port: config.server.wsPort });
+  // WebSocket server attached to the same HTTP server (no extra port needed)
+  const wss = new WebSocketServer({ server: httpServer });
 
   // CORS middleware (allow all origins for prototype)
   app.use((req, res, next) => {
@@ -22,8 +22,8 @@ export async function createServers() {
     next();
   });
 
-  // JSON body parser
-  app.use(express.json());
+  // JSON body parser (10MB for screenshot payloads)
+  app.use(express.json({ limit: '10mb' }));
 
   // Serve dashboard static files
   const currentDir = path.dirname(fileURLToPath(import.meta.url));

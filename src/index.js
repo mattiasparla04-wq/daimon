@@ -24,6 +24,13 @@ async function boot() {
   }
   logger.info({ state }, 'State loaded');
 
+  // 1b. Energy boost if Daimon is nearly dead
+  if (state.energy < 0.15) {
+    const boost = { energy: 0.4, boredom: -0.2, curiosity: 0.15 };
+    await stateManager.update(boost, 'system_reboot', 'energy_boost_on_restart');
+    logger.info(boost, 'Applied energy boost — Daimon was nearly depleted');
+  }
+
   // 2. Initialize Graphile Worker (agent spawner)
   try {
     await spawner.init();

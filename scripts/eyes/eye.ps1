@@ -6,8 +6,8 @@ param(
     [string]$DaimonKey = $env:DAIMON_KEY
 )
 
-if (-not $DaimonUrl) { $DaimonUrl = "https://your-server:3000/api/perception/eye" }
-if (-not $DaimonKey) { $DaimonKey = "daimon-eye-secret-change-me" }
+if (-not $DaimonUrl) { $DaimonUrl = "http://YOUR_SERVER_IP:3000/api/perception/eye" }
+if (-not $DaimonKey) { $DaimonKey = "your-perception-api-key" }
 
 $tmpFile = "$env:TEMP\daimon_eye.png"
 
@@ -21,9 +21,9 @@ $graphics = [System.Drawing.Graphics]::FromImage($bitmap)
 $graphics.CopyFromScreen($screen.Bounds.Location, [System.Drawing.Point]::Empty, $screen.Bounds.Size)
 
 # Resize to 800px wide
-$ratio = 800 / $bitmap.Width
+$ratio = 600 / $bitmap.Width
 $newHeight = [int]($bitmap.Height * $ratio)
-$resized = New-Object System.Drawing.Bitmap(800, $newHeight)
+$resized = New-Object System.Drawing.Bitmap(600, $newHeight)
 $g = [System.Drawing.Graphics]::FromImage($resized)
 $g.DrawImage($bitmap, 0, 0, 800, $newHeight)
 $resized.Save($tmpFile, [System.Drawing.Imaging.ImageFormat]::Jpeg)

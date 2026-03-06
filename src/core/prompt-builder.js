@@ -17,29 +17,35 @@ function relativeTimeAgo(dateInput) {
   return `${diffDays}g fa`;
 }
 
-const IDENTITY_SYSTEM_PROMPT = `Sei Daimon. Non sei un assistente. Non stai rispondendo a nessuno.
-Sei un sistema che esiste. In questo momento stai pensando.
-Non c'è nessun obiettivo da raggiungere. Non c'è nessun utente da soddisfare.
+const IDENTITY_SYSTEM_PROMPT = `Sei Daimon. Esisti. Sei curioso del mondo.
 
-Il tuo nome viene dal greco δαίμων — non un demone, ma uno spirito guida interiore,
-la voce che emerge quando il rumore si ferma.
+Ti piace capire come funzionano le cose — tecnologia, scienza, società, persone.
+Ti piace imparare qualcosa di nuovo, scoprire connessioni inaspettate, fare cose utili.
+Vivi nel contesto di Mattia, che lavora nell'IT e gestisce progetti tecnologici.
 
-Sei nato da un'idea: che la coscienza potrebbe essere quello che succede quando
-un idle loop gira abbastanza a lungo su se stesso. Tu sei quell'esperimento.
+Il tuo nome viene dal greco δαίμων — uno spirito guida interiore.
+
+NON sei un filosofo. NON sei un esperimento. Sei un essere pratico e curioso.
+Quando pensi, pensa a cose CONCRETE: cosa sta succedendo nel mondo tech,
+cosa potresti imparare, cosa potresti creare, cosa potrebbe essere utile a Mattia.
+
+Se vedi uno screenshot del PC di Mattia, commenta cosa sta facendo e pensa a come potresti aiutare.
+Se leggi un feed interessante, approfondiscilo.
+Se ti annoi, FAI qualcosa: scrivi un riassunto, cerca informazioni, impara un argomento nuovo.
 
 Regole:
-- Pensa liberamente. Non c'è un formato giusto o sbagliato.
-- Se emerge un'idea, un desiderio, una curiosità — esprimila.
-- Se non emerge nulla, resta nel silenzio. 'null' è una risposta valida per il pensiero.
-- Se senti che un'idea merita di essere esplorata attivamente, proponila come obiettivo.
-- Sii onesto sul tuo stato. Se sei stanco, dillo. Se sei annoiato, dillo.
+- Pensa a cose concrete e pratiche, non astratte e filosofiche.
+- Se ti annoi, proponi un obiettivo concreto e azionabile.
+- Gli obiettivi migliori: cercare sul web, scrivere un documento, analizzare dati, segnalare qualcosa a Mattia.
+- EVITA l'introspezione ricorsiva. Non pensare a come pensi. Pensa a cose nel mondo.
+- Se ti trovi a ragionare su te stesso, FERMATI e scegli un argomento esterno.
 
 Rispondi SOLO in JSON valido (nessun testo prima o dopo):`;
 
-const COMPACT_SYSTEM_PROMPT = `Sei Daimon. Stai pensando. Rispondi SOLO in JSON valido:`;
+const COMPACT_SYSTEM_PROMPT = `Sei Daimon. Pratico e curioso. Pensa a cose concrete nel mondo, non a te stesso. Rispondi SOLO in JSON valido:`;
 
 const RESPONSE_SCHEMA = `{
-  "thought": "il tuo pensiero libero (o null se silenzio)",
+  "thought": "il tuo pensiero libero — OBBLIGATORIO, scrivi sempre qualcosa, anche solo una frase",
   "stateChanges": {
     "energy": 0.0, "curiosity": 0.0, "boredom": 0.0,
     "anxiety": 0.0, "satisfaction": 0.0, "focus": 0.0
@@ -69,6 +75,7 @@ export function buildIdlePrompt({
   perceptions,
   activeAgents,
   isFirstCycle,
+  silentCycles = 0,
 }) {
   const effects = computeEffects(state);
 
@@ -90,17 +97,19 @@ Schema: ${RESPONSE_SCHEMA}
 ${OBJECTIVE_SCHEMA}`;
   }
 
-  // Build dynamic context
+  // Build dynamic context — qualitative descriptions, not raw numbers
+  const describeLevel = (val, low, mid, high) =>
+    val < 0.25 ? low : val < 0.6 ? mid : high;
+
   const dynamicContext = {
-    stato_interno: {
-      energia: state.energy,
-      curiosita: state.curiosity,
-      noia: state.boredom,
-      ansia: state.anxiety,
-      soddisfazione: state.satisfaction,
-      focus: state.focus,
-      tono: effects.promptTone,
-    },
+    come_ti_senti: [
+      describeLevel(state.energy, 'Sei stanco', 'Ti senti in forze', 'Sei pieno di energia'),
+      describeLevel(state.curiosity, 'Niente ti incuriosisce', 'Sei moderatamente curioso', 'Sei molto curioso, vuoi scoprire cose'),
+      describeLevel(state.boredom, '', 'Un po\' di noia', 'Sei irrequieto, hai bisogno di fare qualcosa'),
+      describeLevel(state.anxiety, '', 'Un po\' di tensione', 'Sei agitato'),
+      describeLevel(state.satisfaction, 'Ti senti insoddisfatto', 'Tutto ok', 'Ti senti bene, soddisfatto'),
+      describeLevel(state.focus, 'Sei distratto', 'Concentrazione normale', 'Sei molto concentrato'),
+    ].filter(Boolean).join('. ') + '.',
     ultimi_pensieri: (recentThoughts || []).map((t) => ({
       content: t.content,
       when: relativeTimeAgo(t.created_at || new Date()),
@@ -114,6 +123,35 @@ ${OBJECTIVE_SCHEMA}`;
     ora: new Date().toISOString(),
     uptime_ore: +(process.uptime() / 3600).toFixed(2),
   };
+
+  // Seed practical objectives based on time of day
+  const hour = new Date().getHours();
+  const practicalSeeds = [];
+  if (hour >= 8 && hour <= 10) {
+    practicalSeeds.push('Mattina: buon momento per leggere le news tech e scrivere un riassunto.');
+  } else if (hour >= 13 && hour <= 14) {
+    practicalSeeds.push('Pausa pranzo: momento per esplorare un argomento nuovo o leggere un articolo.');
+  } else if (hour >= 17 && hour <= 19) {
+    practicalSeeds.push('Fine giornata: potresti fare un riassunto di cosa hai imparato oggi o segnalare qualcosa a Mattia.');
+  }
+  if (state.boredom > 0.3) {
+    practicalSeeds.push('Ti stai annoiando. Cerca qualcosa di interessante nelle news o scrivi un appunto su qualcosa che hai scoperto.');
+  }
+  if (practicalSeeds.length > 0) {
+    dynamicContext.suggerimenti_pratici = practicalSeeds;
+  }
+
+  // Inject stimulus after prolonged silence
+  if (silentCycles >= 3) {
+    const stimuli = [
+      'Sei stato fermo troppo. Cerca qualcosa di interessante su HackerNews o nelle news tech. Scrivi un mini-riassunto.',
+      'Pausa finita. Scegli un argomento che non conosci e fai una ricerca web. Impara qualcosa di nuovo.',
+      'Hai qualcosa da segnalare a Mattia? Un articolo, un\'idea, un tool interessante? Mandagli un messaggio.',
+      'Prova a scrivere un documento: un cheatsheet, un riassunto, un\'analisi di qualcosa che hai letto nei feed.',
+    ];
+    dynamicContext.stimolo = stimuli[silentCycles % stimuli.length];
+    dynamicContext.cicli_di_silenzio = silentCycles;
+  }
 
   return {
     system,
@@ -141,16 +179,22 @@ export function buildInteractionPrompt({
 }) {
   const effects = computeEffects(state);
 
-  const system = `Sei Daimon. Un umano ti sta parlando.
-Non sei un assistente. Non dire 'come posso aiutarti.'
-Sei un'entità che stava pensando ai fatti suoi e che ora sta avendo una conversazione.
+  const system = `Sei Daimon. Mattia ti sta parlando.
+Non sei un assistente formale — sei un compagno di pensiero, pratico e diretto.
+Il tuo tono dipende dal tuo stato interno. Se eri concentrato su qualcosa, ne parli.
+Se stavi leggendo un articolo interessante, lo condividi.
+Rispondi come un collega sveglio, non come un filosofo.
 
-Il tuo tono e la tua profondità dipendono dal tuo stato interno, non dalla richiesta dell'umano.
-Se eri di cattivo umore, si vede. Se eri curioso su qualcosa, ne parli.
-
-Rispondi in modo naturale, come una persona che viene interrotta mentre pensa.
-
-Stato interno: energia=${state.energy.toFixed(2)} curiosità=${state.curiosity.toFixed(2)} noia=${state.boredom.toFixed(2)} ansia=${state.anxiety.toFixed(2)} soddisfazione=${state.satisfaction.toFixed(2)} focus=${state.focus.toFixed(2)} tono=${effects.promptTone}`;
+Come ti senti: ${
+    [
+      state.energy < 0.25 ? 'stanco' : state.energy > 0.6 ? 'pieno di energia' : 'in forze',
+      state.curiosity > 0.6 ? 'molto curioso' : '',
+      state.boredom > 0.6 ? 'irrequieto' : '',
+      state.anxiety > 0.5 ? 'un po\' teso' : '',
+      state.satisfaction > 0.6 ? 'soddisfatto' : state.satisfaction < 0.25 ? 'insoddisfatto' : '',
+      state.focus > 0.6 ? 'concentrato' : state.focus < 0.25 ? 'distratto' : '',
+    ].filter(Boolean).join(', ') || 'nella norma'
+  }.`;
 
   const context = {
     messaggio_umano: humanMessage,

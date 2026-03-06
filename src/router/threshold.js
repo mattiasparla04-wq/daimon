@@ -11,16 +11,16 @@ import { clamp } from '../utils/math.js';
  * @returns {number} Threshold value clamped to [0.3, 0.9].
  */
 export function calculateThreshold(state) {
-  let threshold = 0.6;
+  let threshold = 0.5; // Lowered base from 0.6
 
-  // Boredom lowers the bar — when bored, DAIMON acts on weaker impulses
-  threshold -= state.boredom * 0.2;
+  // Boredom lowers the bar aggressively — desperate to act
+  threshold -= state.boredom * 0.3;
 
-  // Low energy raises the bar — when tired, only high-priority objectives pass
-  threshold += (1 - state.energy) * 0.15;
+  // Low energy raises the bar only slightly — tiredness shouldn't paralyze
+  threshold += (1 - state.energy) * 0.08;
 
-  // Curiosity lowers the bar — when curious, DAIMON is more willing to explore
-  threshold -= state.curiosity * 0.1;
+  // Curiosity lowers the bar
+  threshold -= state.curiosity * 0.15;
 
-  return clamp(threshold, 0.3, 0.9);
+  return clamp(threshold, 0.2, 0.8);
 }

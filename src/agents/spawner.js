@@ -47,7 +47,7 @@ export const spawner = {
       budget: {
         maxSteps: 15,
         maxTokens: 50000,
-        model: 'claude-sonnet-4-5-20250514',
+        model: 'claude-sonnet-4-6',
       },
     });
 

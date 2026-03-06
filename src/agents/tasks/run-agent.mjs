@@ -2,15 +2,26 @@ import Anthropic from '@anthropic-ai/sdk';
 import { webSearchTool, executeWebSearch } from '../tools/web-search.js';
 import { noteTakerTool, executeNoteTaker } from '../tools/note-taker.js';
 import { reflectionTool, executeReflection } from '../tools/reflection.js';
+import { writeFileTool, executeWriteFile } from '../tools/write-file.js';
+import { readFeedDetailTool, executeReadFeedDetail } from '../tools/read-feed-detail.js';
+import { codeExecuteTool, executeCodeExecute } from '../tools/code-execute.js';
+import { sendMessageTool, executeSendMessage } from '../tools/send-message.js';
 import { handleAgentResult } from '../result-handler.js';
 
 const TOOL_MAP = {
   web_search: executeWebSearch,
   save_note: executeNoteTaker,
   self_reflect: executeReflection,
+  write_file: executeWriteFile,
+  read_feed_detail: executeReadFeedDetail,
+  code_execute: executeCodeExecute,
+  send_message: executeSendMessage,
 };
 
-const TOOL_DEFINITIONS = [webSearchTool, noteTakerTool, reflectionTool];
+const TOOL_DEFINITIONS = [
+  webSearchTool, noteTakerTool, reflectionTool,
+  writeFileTool, readFeedDetailTool, codeExecuteTool, sendMessageTool,
+];
 
 /**
  * Graphile Worker task — runs a full agentic loop for a single objective.
@@ -42,7 +53,7 @@ Sii conciso ma completo.`;
   let tokensUsed = 0;
   const maxIterations = budget?.maxSteps || 15;
   const maxTokens = budget?.maxTokens || 50000;
-  const model = budget?.model || 'claude-sonnet-4-5-20250514';
+  const model = budget?.model || 'claude-sonnet-4-6';
 
   while (iterations < maxIterations && tokensUsed < maxTokens) {
     // --- Claude call ---

@@ -38,7 +38,7 @@ export const stateManager = {
     const { error: updateError } = await supabase
       .from('daimon_state')
       .update(newState)
-      .eq('id', 1);
+      .eq('id', '00000000-0000-0000-0000-000000000001');
 
     if (updateError) {
       logger.error({ error: updateError }, 'Failed to update daimon state');

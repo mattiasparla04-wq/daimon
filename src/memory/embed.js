@@ -2,27 +2,28 @@ import config from '../utils/config.js';
 import logger from '../utils/logger.js';
 import budget from '../router/budget.js';
 
-const VOYAGE_URL = 'https://api.voyageai.com/v1/embeddings';
-const MODEL = 'voyage-3-lite';
+const OPENAI_URL = 'https://api.openai.com/v1/embeddings';
+const MODEL = 'text-embedding-3-small';
+const DIMENSIONS = 512;
 
 /**
- * Embed a single text string via Voyage AI.
+ * Embed a single text string via OpenAI.
  * Returns a 512-dimensional float array.
  */
 export async function embed(text) {
   try {
-    const response = await fetch(VOYAGE_URL, {
+    const response = await fetch(OPENAI_URL, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${config.voyage.apiKey}`,
+        'Authorization': `Bearer ${config.openai.apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ input: [text], model: MODEL }),
+      body: JSON.stringify({ input: [text], model: MODEL, dimensions: DIMENSIONS }),
     });
 
     if (!response.ok) {
       const body = await response.text();
-      throw new Error(`Voyage API error ${response.status}: ${body}`);
+      throw new Error(`OpenAI Embeddings API error ${response.status}: ${body}`);
     }
 
     const data = await response.json();
@@ -42,18 +43,18 @@ export async function embed(text) {
  */
 export async function embedBatch(texts) {
   try {
-    const response = await fetch(VOYAGE_URL, {
+    const response = await fetch(OPENAI_URL, {
       method: 'POST',
       headers: {
-        'Authorization': `Bearer ${config.voyage.apiKey}`,
+        'Authorization': `Bearer ${config.openai.apiKey}`,
         'Content-Type': 'application/json',
       },
-      body: JSON.stringify({ input: texts, model: MODEL }),
+      body: JSON.stringify({ input: texts, model: MODEL, dimensions: DIMENSIONS }),
     });
 
     if (!response.ok) {
       const body = await response.text();
-      throw new Error(`Voyage API error ${response.status}: ${body}`);
+      throw new Error(`OpenAI Embeddings API error ${response.status}: ${body}`);
     }
 
     const data = await response.json();

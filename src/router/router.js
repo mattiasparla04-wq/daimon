@@ -3,6 +3,10 @@ import logger from '../utils/logger.js';
 import { calculateThreshold } from './threshold.js';
 import budget from './budget.js';
 
+/** Track recent spawns for cooldown */
+const recentSpawns = [];
+const MAX_AGENTS_PER_HOUR = 3;
+
 const router = {
   /**
    * Evaluate whether an objective should be spawned, saved, or rejected.
@@ -13,6 +17,22 @@ const router = {
    */
   async evaluate(objective, state) {
     const threshold = calculateThreshold(state);
+
+    // Cooldown — max N agents per hour
+    const oneHourAgo = Date.now() - 3600000;
+    const recentCount = recentSpawns.filter(t => t > oneHourAgo).length;
+    if (recentCount >= MAX_AGENTS_PER_HOUR) {
+      logger.info({ recentCount, max: MAX_AGENTS_PER_HOUR }, 'Agent cooldown — too many spawns this hour');
+      return { action: 'cooldown' };
+    }
+
+    // Dedup — reject objectives that sound like recent ones (meta/self-referential)
+    const metaKeywords = ['silenzio', 'interrompere', 'ciclo', 'auto-', 'ridondant', 'disattiv', 'spegn'];
+    const isMeta = metaKeywords.some(kw => objective.description.toLowerCase().includes(kw));
+    if (isMeta) {
+      logger.info({ objective: objective.description.slice(0, 80) }, 'Rejected meta/self-referential objective');
+      return { action: 'rejected_meta' };
+    }
 
     // Below threshold — park the objective for later
     if (objective.priority < threshold) {
@@ -88,6 +108,7 @@ const router = {
       'Objective approved — ready to spawn',
     );
 
+    recentSpawns.push(Date.now());
     return { action: 'spawn', objectiveId: data.id };
   },
 
